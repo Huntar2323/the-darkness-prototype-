@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>THE DARKNESS 3D</title>
+<style>
+body { margin:0; overflow:hidden; background:black; font-family:Arial; }
+#hud {
+ position:fixed; top:15px; left:15px;
+ color:white; font-size:17px; z-index:5;
+ text-shadow:0 0 8px red;
+}
+#crosshair {
+ position:fixed; top:50%; left:50%;
+ color:white; transform:translate(-50%,-50%);
+ z-index:5; font-size:22px;
+}
+#message {
+ position:fixed; bottom:12%; width:100%;
+ text-align:center; color:white;
+ font-size:18px; z-index:5;
+}
+#screen {
+ position:fixed; inset:0; background:#000;
+ color:white; z-index:10;
+ display:flex; align-items:center;
+ justify-content:center; flex-direction:column;
+ text-align:center;
+}
+#screen h1 {
+ color:#bd0000; font-size:55px;
+ letter-spacing:8px;
+ text-shadow:0 0 25px red;
+}
+button {
+ padding:16px 30px; background:#8b0000;
+ border:1px solid red; color:white;
+ font-size:19px; cursor:pointer;
+}
+#scare {
+ position:fixed; inset:0; z-index:20;
+ display:none; background:#170000;
+ align-items:center; justify-content:center;
+ flex-direction:column;
+ animation:flash .12s infinite alternate;
+}
+#face { font-size:180px; filter:drop-shadow(0 0 30px red); }
+#scare h1 { color:red; font-size:55px; }
+@keyframes flash {
+ from {background:#100000}
+ to {background:#650000}
+}
+</style>
+</head>
+<body>
+
+<div id="hud">
+THE DARKNESS<br>
+<span id="status">Find a way out...</span><br>
+Flashlight: F
+</div>
+
+<div id="crosshair">+</div>
+<div id="message">WASD to move | E to interact</div>
+
+<div id="screen">
+<h1>THE DARKNESS</h1>
+<p>You are trapped in an abandoned building.</p>
+<p>Find the exit. Do not let it catch you.</p>
+<button onclick="startGame()">ENTER THE BUILDING</button>
+</div>
+
+<div id="scare">
+<div id="face">👹</div>
+<h1>IT FOUND YOU.</h1>
+<button onclick="location.reload()">TRY AGAIN</button>
+</div>
+
+<script type="importmap">
+{
+ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+ }
+}
+</script>
+
+<script type="module">
+import * as THREE from "three";
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x020203);
+scene.fog = new THREE.FogExp2(0x020203, 0.045);
+
+const camera = new THREE.PerspectiveCamera(
+ 75, innerWidth/innerHeight, 0.1, 100
+);
+camera.position.set(0,1.7,8);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+// Lighting
+scene.add(new THREE.AmbientLight(0x303040,0.35));
+
+const lamp = new THREE.PointLight(0x7788aa,2,14);
+lamp.position.set(0,3,-8);
+scene.add(lamp);
+
+const flashlight = new THREE.SpotLight(
+ 0xffffff, 65, 24, Math.PI/7, .45, 1
+);
+camera.add(flashlight);
+flashlight.position.set(0,0,0);
+flashlight.target.position.set(0,0,-1);
+camera.add(flashlight.target);
+scene.add(camera);
+
+// Materials
+const floorMat = new THREE.MeshStandardMaterial({
+ color:0x252525, roughness:1
+});
+const wallMat = new THREE.MeshStandardMaterial({
+ color:0x343039, roughness:1
+});
+const darkMat = new THREE.MeshStandardMaterial({
+ color:0x090909, roughness:1
+});
+const metalMat = new THREE.MeshStandardMaterial({
+ color:0x444444, metalness:.7, roughness:.5
+});
+
+function box(x,y,z,w,h,d,mat) {
+ const mesh = new THREE.Mesh(
+  new THREE.BoxGeometry(w,h,d),mat
+ );
+ mesh.position.set(x,y,z);
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
+ scene.add(mesh);
+ return mesh;
+}
+
+// Hallway
+box(0,-.2,-16,8,.4,65,floorMat);
+box(0,4,-16,8,.3,65,darkMat);
+box(-4,2,-16,.3,4,65,wallMat);
+box(4,2,-16,.3,4,65,wallMat);
+
+// Hallway details
+for(let z=8;z>-45;z-=8) {
+ const light = new THREE.PointLight(0x777799,1.2,9);
+ light.position.set(0,3.7,z);
+ scene.add(light);
+
+ box(-3.75,3.8,z,0.4,.12,1,metalMat);
+ box(3.75,3.8,z,0.4,.12,1,metalMat);
+}
+
+// Doors
+const doors=[];
+
+for(let i=0;i<4;i++) {
+ const z=-5-i*9;
+ const side=i%2===0 ? -1:1;
+ const door=box(side*3.8,1.5,z,.16,3,1.8,
+  new THREE.MeshStandardMaterial({color:0x38231c})
+ );
+ doors.push({mesh:door,open:false,side,z});
+ box(side*3.69,1.5,z,.05,.15,.15,metalMat);
+}
+
+// Lockers
+const lockers=[];
+
+for(let i=0;i<3;i++) {
+ const side=i%2===0?-1:1;
+ const z=-10-i*12;
+
+ const body=box(side*3.3,1.4,z,.85,2.8,1.2,
+  new THREE.MeshStandardMaterial({color:0x18252a})
+ );
+
+ const front=box(side*2.85,1.4,z,.08,2.7,1.1,
+  new THREE.MeshStandardMaterial({color:0x263b42})
+ );
+
+ lockers.push({
+  x:side*3.3,z,body,front
+ });
+}
+
+// Monster
+const monster=new THREE.Group();
+scene.add(monster);
+
+const skin=new THREE.MeshStandardMaterial({
+ color:0x170000,roughness:1
+});
+
+const head=new THREE.Mesh(
+ new THREE.SphereGeometry(.48,16,16),skin
+);
+head.position.y=2.5;
+monster.add(head);
+
+const body=new THREE.Mesh(
+ new THREE.CylinderGeometry(.35,.55,1.7,12),skin
+);
+body.position.y=1.25;
+monster.add(body);
+
+for(let s of [-1,1]) {
+ const eye=new THREE.Mesh(
+  new THREE.SphereGeometry(.09,12,12),
+  new THREE.MeshBasicMaterial({color:0xff0000})
+ );
+ eye.position.set(s*.19,2.55,-.4);
+ monster.add(eye);
+
+ const leg=new THREE.Mesh(
+  new THREE.BoxGeometry(.2,.9,.2),skin
+ );
+ leg.position.set(s*.2,.45,0);
+ monster.add(leg);
+}
+
+monster.position.set(0,0,-30);
+
+// Player
+const player={
+ speed:4,
+ hidden:false,
+ flashlight:true,
+ dead:false
+};
+
+let keys={};
+let started=false;
+let lastTime=0;
+let messageTimer=0;
+
+const status=document.getElementById("status");
+const message=document.getElementById("message");
+const screen=document.getElementById("screen");
+
+function say(text) {
+ message.textContent=text;
+ messageTimer=3;
+}
+
+function startGame() {
+ started=true;
+ screen.style.display="none";
+ renderer.domElement.requestPointerLock();
+ say("Find the exit. Something is nearby.");
+}
+
+document.addEventListener("keydown",e=>{
+ keys[e.key.toLowerCase()]=true;
+
+ if(e.key.toLowerCase()==="f") {
+  player.flashlight=!player.flashlight;
+  flashlight.visible=player.flashlight;
+ }
+
+ if(e.key.toLowerCase()==="e") interact();
+});
+
+document.addEventListener("keyup",e=>{
+ keys[e.key.toLowerCase()]=false;
+});
+
+let yaw=0,pitch=0;
+
+document.addEventListener("mousemove",e=>{
+ if(document.pointerLockElement!==renderer.domElement) return;
+ yaw-=e.movementX*.002;
+ pitch-=e.movementY*.002;
+ pitch=Math.max(-1.2,Math.min(1.2,pitch));
+ camera.rotation.set(pitch,yaw,0,"YXZ");
+});
+
+function distance(a,b) {
+ return Math.hypot(a.x-b.x,a.z-b.z);
+}
+
+// Interaction: doors and lockers
+function interact() {
+ if(!started || player.dead) return;
+
+ if(player.hidden) {
+  player.hidden=false;
+  camera.position.x=0;
+  camera.position.z-=.8;
+  say("You left the locker.");
+  return;
+ }
+
+ for(const d of doors) {
+  const p=d.mesh.position;
+  if(distance(camera.position,p)<3) {
+   d.open=!d.open;
+   d.mesh.rotation.y=d.open ? Math.PI/2:0;
+   say(d.open?"Door opened.":"Door closed.");
+   return;
+  }
+ }
+
+ for(const l of lockers) {
+  if(distance(camera.position,l)<2.8) {
+   player.hidden=true;
+   camera.position.set(l.x,1.7,l.z+1);
+   say("You are hiding. Stay quiet...");
+   return;
+  }
+ }
+
+ say("Nothing to interact with.");
+}
+
+// Monster AI
+function monsterAI(dt) {
+ if(player.dead) return;
+
+ const dx=camera.position.x-monster.position.x;
+ const dz=camera.position.z-monster.position.z;
+ const dist=Math.hypot(dx,dz);
+
+ if(!player.hidden) {
+  const speed=1.35;
+  monster.position.x+=(dx/(dist||1))*speed*dt;
+  monster.position.z+=(dz/(dist||1))*speed*dt;
+
+  monster.rotation.y=Math.atan2(dx,dz);
+
+  if(dist<1.5) jumpscare();
+ } else {
+  // Monster searches around the hiding location
+  if(dist<4) {
+   status.textContent="IT IS SEARCHING...";
+  }
+ }
+
+ if(dist>4) status.textContent="Find the exit...";
+}
+
+// Jumpscare
+function jumpscare() {
+ if(player.dead) return;
+ player.dead=true;
+ document.exitPointerLock();
+ document.getElementById("scare").style.display="flex";
+}
+
+// Player movement
+function movement(dt) {
+ if(!started || player.dead || player.hidden) return;
+
+ let forward=0,side=0;
+
+ if(keys.w) forward=1;
+ if(keys.s) forward=-1;
+ if(keys.a) side=-1;
+ if(keys.d) side=1;
+
+ const direction=new THREE.Vector3(
+  side,0,-forward
+ );
+
+ direction.normalize();
+ direction.applyAxisAngle(
+  new THREE.Vector3(0,1,0),yaw
+ );
+
+ camera.position.x+=direction.x*player.speed*dt;
+ camera.position.z+=direction.z*player.speed*dt;
+
+ // Keep player in hallway
+ camera.position.x=Math.max(-3,Math.min(3,camera.position.x));
+ camera.position.z=Math.max(-46,Math.min(10,camera.position.z));
+
+ // Exit area
+ if(camera.position.z<-43) {
+  started=false;
+  document.exitPointerLock();
+  screen.style.display="flex";
+  screen.innerHTML=`
+   <h1 style="color:lime">YOU ESCAPED</h1>
+   <p>You survived THE DARKNESS.</p>
+   <button onclick="location.reload()">PLAY AGAIN</button>
+  `;
+ }
+}
+
+// Animation
+function animate(time) {
+ requestAnimationFrame(animate);
+
+ const dt=Math.min((time-lastTime)/1000,.05);
+ lastTime=time;
+
+ if(started) {
+  movement(dt);
+  monsterAI(dt);
+
+  if(messageTimer>0) {
+   messageTimer-=dt;
+   if(messageTimer<=0)
+    message.textContent="WASD to move | E to interact";
+  }
+ }
+
+ renderer.render(scene,camera);
+}
+
+animate(0);
+
+window.addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
