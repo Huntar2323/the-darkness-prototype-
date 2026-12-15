@@ -426,3 +426,118 @@ window.addEventListener("resize",()=>{
 </script>
 </body>
 </html>
+// GAME VARIABLES
+
+// LEVEL SYSTEM
+let currentLevel = 1;
+
+const levels = {
+  1: {
+    name: "THE DARK HALLWAY",
+    monsterSpeed: 1.35,
+    fog: 0.035,
+    background: 0x030304,
+    keys: [
+      [-2, -8],
+      [2, -23],
+      [-2, -38]
+    ]
+  },
+
+  2: {
+    name: "THE ABANDONED HOSPITAL",
+    monsterSpeed: 2.2,
+    fog: 0.065,
+    background: 0x101015,
+    keys: [
+      [2, -9],
+      [-2, -25],
+      [2, -40]
+    ]
+  }
+};
+
+function loadLevel(level) {
+  currentLevel = level;
+
+  const data = levels[level];
+
+  scene.background = new THREE.Color(data.background);
+  scene.fog = new THREE.FogExp2(
+    data.background,
+    data.fog
+  );
+
+  monsterSpeed = data.monsterSpeed;
+
+  status.textContent = data.name;
+
+  keysCollected = 0;
+  document.getElementById("keys").textContent = "0";
+
+  keys.forEach(k => scene.remove(k));
+
+  keys.length = 0;
+
+  data.keys.forEach(pos => {
+    const group = new THREE.Group();
+
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(.17,.045,8,16),
+      new THREE.MeshStandardMaterial({
+        color: 0xffc400,
+        emissive: 0x664400
+      })
+    );
+
+    group.add(ring);
+    group.position.set(pos[0],.9,pos[1]);
+
+    scene.add(group);
+    keys.push(group);
+  });
+
+  camera.position.set(0,1.7,8);
+  monster.position.set(0,0,-43);
+
+  say("ENTERING " + data.name);
+}
+const speed=dist<10?2.1:1.35;
+ 
+function win() {
+  if(currentLevel === 1) {
+    started = false;
+    document.exitPointerLock();
+
+    const overlay = document.getElementById("overlay");
+    overlay.style.display = "flex";
+
+    overlay.innerHTML = `
+      <h1>LEVEL 1 COMPLETE</h1>
+      <p>You escaped the hallway...</p>
+      <p>But the hospital is waiting.</p>
+      <button id="nextLevel">ENTER LEVEL 2</button>
+    `;
+
+    document.getElementById("nextLevel").onclick = () => {
+      loadLevel(2);
+      overlay.style.display = "none";
+      started = true;
+      renderer.domElement.requestPointerLock();
+    };
+
+  } else {
+    dead = true;
+    started = false;
+    document.exitPointerLock();
+
+    const overlay = document.getElementById("overlay");
+    overlay.style.display = "flex";
+
+    overlay.innerHTML = `
+      <h1 style="color:lime">YOU SURVIVED!</h1>
+      <p>You completed THE DARKNESS.</p>
+      <button onclick="location.reload()">PLAY AGAIN</button>
+    `;
+  }
+}
